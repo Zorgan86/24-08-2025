@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: sans-serif; padding: 10px; background: #111; color: #eee; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #444; }
+    th { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Binance Funding Rates</h2>
+  <table id="fundingTable">
+    <thead>
+      <tr>
+        <th onclick="sortTable(0)">Symbol</th>
+        <th onclick="sortTable(1)">Funding Rate (%)</th>
+        <th>Next Funding In</th>
+      </tr>
+    </thead>
+    <tbody id="fundingBody"></tbody>
+  </table>
+
+  <script>
+    async function loadFunding() {
+      let res = await fetch("https://fapi.binance.com/fapi/v1/premiumIndex");
+      let data = await res.json();
+
+      let tbody = document.getElementById("fundingBody");
+      tbody.innerHTML = "";
+
+      let now = new Date();
+      let hours = now.getUTCHours();
+      let nextFundingHour = [0, 8, 16].find(h => h > hours) ?? 24;
+      let nextFunding = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), nextFundingHour, 0, 0));
+      if (nextFundingHour === 24) nextFunding.setUTCDate(nextFunding.getUTCDate() + 1);
+      let diffMs = nextFunding - now;
+      let diffH = Math.floor(diffMs / 1000 / 60 / 60);
+      let diffM = Math.floor((diffMs / 1000 / 60) % 60);
+
+      data.forEach(d => {
+        let rate = parseFloat(d.lastFundingRate) * 100;
+        let row = `<tr>
+          <td>${d.symbol}</td>
+          <td>${rate.toFixed(4)}%</td>
+          <td>${diffH}h ${diffM}m</td>
+        </tr>`;
+        tbody.innerHTML += row;
+      });
+
+      sortTable(1); // сортировка по funding rate
+    }
+
+    function sortTable(col) {
+      let table = document.getElementById("fundingTable");
+      let rows = Array.from(table.rows).slice(1);
+      rows.sort((a, b) => {
+        let valA = parseFloat(a.cells[col].innerText);
+        let valB = parseFloat(b.cells[col].innerText);
+        return valB - valA;
+      });
+      let tbody = table.tBodies[0];
+      rows.forEach(r => tbody.appendChild(r));
+    }
+
+    loadFunding();
+  </script>
+</body>
+</html>
